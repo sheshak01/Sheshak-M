@@ -1,0 +1,182 @@
+// Account.java
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+public abstract class Account {
+    protected String accountNumber;
+    protected String accountHolder;
+    protected double currentBalance;
+    protected LocalDate openingDate;
+    protected List<String> transactionHistory = new ArrayList<>();
+
+    public Account(String accountNumber, String accountHolder, double initialBalance) {
+        this.accountNumber = accountNumber;
+        this.accountHolder = accountHolder;
+        this.currentBalance = initialBalance;
+        this.openingDate = LocalDate.now();
+        transactionHistory.add("Account opened with balance: " + initialBalance);
+    }
+
+    public double getBalance() {
+        return currentBalance;
+    }
+
+    protected void setBalance(double newBalance) {
+        this.currentBalance = newBalance;
+    }
+
+    public String getAccountNumber() {
+        return accountNumber;
+    }
+
+    public String getAccountHolder() {
+        return accountHolder;
+    }
+
+    public void deposit(double amount) {
+        currentBalance += amount;
+        transactionHistory.add("Deposited: " + amount + ", Balance: " + currentBalance);
+    }
+
+    public abstract void withdraw(double amount);
+
+    public void transfer(Account targetAccount, double amount) {
+        transfer(targetAccount, amount, "No Remark");
+    }
+
+    public void transfer(Account targetAccount, double amount, String note) {
+        if (this.currentBalance >= amount) {
+            this.currentBalance -= amount;
+            targetAccount.currentBalance += amount;
+            transactionHistory.add("Transferred: " + amount + " to " + targetAccount.accountNumber + " [" + note + "]");
+            targetAccount.transactionHistory.add("Received: " + amount + " from " + this.accountNumber + " [" + note + "]");
+        } else {
+            transactionHistory.add("Transfer Failed! Insufficient balance.");
+        }
+    }
+
+    public void printMiniStatement() {
+        System.out.println("---- Mini Statement for " + accountHolder + " ----");
+        for (String record : transactionHistory) {
+            System.out.println(record);
+        }
+        System.out.println("Current Balance: " + currentBalance);
+    }
+
+    public String getSummary() {
+        return accountNumber + " | " + accountHolder + " | Balance: " + currentBalance;
+    }
+}
+// SavingsAccount.java
+package bank;
+
+public class SavingsAccount extends Account {
+    private double interestRate;
+    private double minimumBalance;
+
+    public SavingsAccount(String accountNumber, String accountHolder, double initialBalance, double interestRate, double minimumBalance) {
+        super(accountNumber, accountHolder, initialBalance);
+        this.interestRate = interestRate;
+        this.minimumBalance = minimumBalance;
+    }
+
+    @Override
+    public void withdraw(double amount) {
+        if (currentBalance - amount >= minimumBalance) {
+            currentBalance -= amount;
+            transactionHistory.add("Withdrawn: " + amount + ", Balance: " + currentBalance);
+        } else {
+            transactionHistory.add("Withdraw Failed! Minimum balance rule violated.");
+        }
+    }
+}
+// CurrentAccount.java
+package bank;
+
+public class CurrentAccount extends Account {
+    private double overdraftLimit;
+    private double serviceFee;
+
+    public CurrentAccount(String accountNumber, String accountHolder, double initialBalance, double overdraftLimit, double serviceFee) {
+        super(accountNumber, accountHolder, initialBalance);
+        this.overdraftLimit = overdraftLimit;
+        this.serviceFee = serviceFee;
+    }
+
+    @Override
+    public void withdraw(double amount) {
+        if (currentBalance + overdraftLimit >= amount) {
+            currentBalance -= amount;
+            transactionHistory.add("Withdrawn: " + amount + ", Balance: " + currentBalance);
+            if (currentBalance < 0) {
+                currentBalance -= serviceFee;
+                transactionHistory.add("Service Fee applied: " + serviceFee + ", Balance: " + currentBalance);
+            }
+        } else {
+            transactionHistory.add("Withdraw Failed! Overdraft limit exceeded.");
+        }
+    }
+}
+// BankService.java
+package bank;
+import java.util.ArrayList;
+import java.util.List;
+
+public class BankService {
+    private List<Account> accountList = new ArrayList<>();
+
+    public void addAccount(Account account) {
+        accountList.add(account);
+    }
+
+    public Account findAccount(String accountNumber) {
+        for (Account account : accountList) {
+            if (account.getAccountNumber().equals(accountNumber)) {
+                return account;
+            }
+        }
+        return null;
+    }
+
+    public void listAccounts() {
+        System.out.println("---- Account List ----");
+        for (Account account : accountList) {
+            System.out.println(account.getSummary());
+        }
+    }
+
+    public void dailyReport() {
+        System.out.println("---- Daily Transaction Report ----");
+        for (Account account : accountList) {
+            account.printMiniStatement();
+            System.out.println();
+        }
+    }
+}
+// BankAppMain.java
+package bank;
+
+public class BankAppMain {
+    public static void main(String[] args) {
+        BankService bank = new BankService();
+
+        SavingsAccount savingsAcc = new SavingsAccount("S1001", "Alice", 5000, 4.5, 2000);
+        CurrentAccount currentAcc = new CurrentAccount("C2001", "Bob", 10000, 5000, 200);
+
+        bank.addAccount(savingsAcc);
+        bank.addAccount(currentAcc);
+
+        bank.listAccounts();
+
+        savingsAcc.deposit(2000);
+        savingsAcc.withdraw(1000);
+        currentAcc.withdraw(12000);
+        savingsAcc.transfer(currentAcc, 1500, "Rent Payment");
+
+        savingsAcc.printMiniStatement();
+        currentAcc.printMiniStatement();
+
+        bank.dailyReport();
+    }
+}
